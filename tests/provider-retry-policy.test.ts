@@ -99,4 +99,14 @@ describe('Nexabot provisional terminal status',()=>{
     const result=await deferProvisionalProviderFailure(deferredJob,'failed',Date.parse('2026-11-18T00:01:00.000Z')+PROVIDER_TERMINAL_GRACE_MS+1);
     expect(result.deferred).toBe(false);
   });
+
+  it('schedules bounded retry promptly when Nexabot fails input upload with HTTP 410',async()=>{
+    const spy=vi.spyOn(DurableStore,'updateJobStatus');
+    expect(isRetryableProviderFailure('upload finalize HTTP 410')).toBe(true);
+    expect(isProviderOutageFailure('upload finalize HTTP 410')).toBe(false);
+    const result=await deferProvisionalProviderFailure(job,'upload finalize HTTP 410');
+    expect(result.deferred).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
 });

@@ -32,7 +32,12 @@ export function isRetryableProviderFailure(raw: unknown): boolean {
  * do not submit a duplicate generation or refund a video that is still finishing.
  */
 export async function deferProvisionalProviderFailure(job: VideoJobRecord, raw: unknown, now = Date.now()) {
-  if (job.provider !== 'nexabot' || !job.providerTaskId || !isRetryableProviderFailure(raw)) {
+  const detail = raw instanceof Error ? raw.message : String(raw || '');
+  // An input upload that Nexabot has explicitly finalized as HTTP 410 never
+  // reached video generation. Schedule the existing bounded retry instead of
+  // holding the customer job in terminal grace for seven days.
+  if (job.provider !== 'nexabot' || !job.providerTaskId || !isRetryableProviderFailure(raw)
+      || /upload finalize HTTP 410/i.test(detail)) {
     return { deferred: false };
   }
 
