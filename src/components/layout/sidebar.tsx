@@ -49,6 +49,7 @@ const NAV_ITEMS = [
   { name: 'Pulih MP4 Lama', href: '/admin/recovery', icon: Film, badge: 'Owner' },
   { name: 'Refund & Clawback', href: '/admin/finance-ops', icon: CreditCard, badge: 'Owner' },
   { name: 'Admin Console', href: '/admin', icon: ShieldCheck, badge: 'Owner' },
+  { name: 'Video Pelanggan', href: '/admin/videos', icon: Film, badge: 'Owner' },
 ];
 
 export function Sidebar() {
