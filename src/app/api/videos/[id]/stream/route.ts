@@ -3,6 +3,7 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 import { verifyAdminAccess } from '@/lib/auth/admin-guard';
 import { DurableStore } from '@/lib/db/store';
 import { privateAssetResponse } from '@/lib/storage/supabase-assets';
+import { videoR2Enabled, videoR2Response } from '@/lib/storage/video-r2';
 
 
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -16,7 +17,11 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     return NextResponse.json({ error: 'Video tidak ditemui.' }, { status: 404 });
   }
   try {
-    const upstream = await privateAssetResponse(job.videoObjectKey, req.headers.get('range') || undefined);
+    const range = req.headers.get('range');
+    // R2 first; a missing key is a legacy Supabase object. R2 errors fail
+    // closed so transient failures cannot silently drive Supabase egress.
+    const upstream = (videoR2Enabled() ? await videoR2Response(job.videoObjectKey, range) : null)
+      ?? await privateAssetResponse(job.videoObjectKey, range || undefined);
     if (upstream.status === 416) {
       const headers = new Headers({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' });
       const contentRange = upstream.headers.get('content-range');

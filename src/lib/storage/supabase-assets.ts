@@ -1,3 +1,5 @@
+import { storeVideoInR2, videoR2Enabled } from './video-r2';
+
 const BUCKET = 'affimatik-assets';
 
 function configuration() {
@@ -210,6 +212,10 @@ export async function ingestProviderMp4(provider: 'nexabot' | 'runninghub' | 'mo
   if (bytes.byteLength < 32 || bytes.byteLength > 40 * 1024 * 1024) throw new Error('Saiz MP4 tidak sah.');
   const inspected = inspectMp4(bytes);
   const objectKey = `workspaces/${workspaceId}/outputs/${jobId}.mp4`;
+  if (videoR2Enabled()) {
+    await storeVideoInR2(objectKey, bytes);
+    return { objectKey, sizeBytes: bytes.byteLength, durationSeconds: inspected.durationSeconds, hasAudio: inspected.hasAudio };
+  }
   await uploadPrivateAsset(objectKey, bytes, 'video/mp4', true);
   // A successful upload response alone does not prove that the private object
   // can be served. Read it back and compare every byte before settling credits.
