@@ -873,7 +873,7 @@ function VideoFactoryContent() {
                 {productLibraryLoading ? <div className="flex min-h-24 items-center justify-center gap-2 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuatkan produk…</div>
                   : productAssets.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 bg-white p-5 text-center text-xs text-slate-500">Belum ada produk tersimpan. Upload gambar baharu untuk menambahnya ke library.</div>
                   : <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">{productAssets.map((asset) => <button key={asset.id} type="button" onClick={() => selectProductAsset(asset)} aria-pressed={images[0]?.assetId === asset.id} className={`overflow-hidden rounded-xl border bg-white p-1.5 text-left transition ${images[0]?.assetId === asset.id ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-slate-200 hover:border-indigo-300'}`}>
-                    <img src={asset.imageUrl} alt={asset.name} className="aspect-square w-full rounded-lg bg-slate-50 object-contain" />
+                    <img src={asset.imageUrl} alt={asset.name} loading="lazy" decoding="async" className="aspect-square w-full rounded-lg bg-slate-50 object-contain" />
                     <strong className="mt-1.5 block truncate px-1 text-[10px] text-slate-800">{asset.name}</strong><span className="block truncate px-1 pb-1 text-[9px] text-slate-400">{asset.filename}</span>
                   </button>)}</div>}
               </div>
