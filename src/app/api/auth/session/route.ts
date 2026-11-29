@@ -114,6 +114,8 @@ export async function POST(req: NextRequest) {
           });
           if (userRes.ok) {
             authUser = await userRes.json();
+          } else if (userRes.status >= 500 || userRes.status === 402) {
+            return NextResponse.json({ error: 'Perkhidmatan akaun tidak dapat diakses buat masa ini. Sila cuba semula selepas pulih.' }, { status: 503 });
           }
         } else if (password) {
           // Authenticate with Supabase password grant
@@ -129,6 +131,9 @@ export async function POST(req: NextRequest) {
             const tokenData = await loginRes.json();
             authUser = tokenData.user;
           } else {
+            if (loginRes.status >= 500 || loginRes.status === 402) {
+              return NextResponse.json({ error: 'Perkhidmatan akaun tidak dapat diakses buat masa ini. Sila cuba semula selepas pulih.' }, { status: 503 });
+            }
             const loginError = await loginRes.json().catch(() => ({})) as Record<string, unknown>;
             const code = typeof loginError.error_code === 'string' ? loginError.error_code : typeof loginError.code === 'string' ? loginError.code : '';
             const description = [loginError.msg, loginError.error_description, loginError.message].find((value): value is string => typeof value === 'string') || '';

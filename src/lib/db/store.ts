@@ -1492,7 +1492,7 @@ export class DurableStore {
         },
       });
 
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`Database error HTTP ${res.status}: order lookup unavailable`);
       const rows = await res.json();
       if (!rows || rows.length === 0) return null;
       const r = rows[0];
@@ -1546,7 +1546,10 @@ export class DurableStore {
         },
       });
 
-      if (!res.ok) return [];
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Database error HTTP ${res.status}: ${errText || 'Failed to query orders'}`);
+      }
       const rows = await res.json();
       return rows.map((r: Record<string, any>) => ({
         id: r.id,
@@ -1741,7 +1744,7 @@ export class DurableStore {
         },
       });
 
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`Database error HTTP ${res.status}: subscription lookup unavailable`);
       const rows = await res.json();
       if (!rows || rows.length === 0) return null;
       const r = rows[0];
@@ -1794,7 +1797,7 @@ export class DurableStore {
         },
       });
 
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`Database error HTTP ${res.status}: affiliate lookup unavailable`);
       const rows = await res.json();
       if (!rows || rows.length === 0) return null;
       const r = rows[0];
@@ -1916,7 +1919,7 @@ export class DurableStore {
         },
       });
 
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error(`Database error HTTP ${res.status}: commission lookup unavailable`);
       const rows = await res.json();
       return rows.map((r: Record<string, any>) => ({
         id: r.id,
@@ -1954,7 +1957,7 @@ export class DurableStore {
           Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
         },
       });
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`Database error HTTP ${res.status}: system settings unavailable`);
       const rows = await res.json();
       return rows?.[0]?.value || null;
     }
