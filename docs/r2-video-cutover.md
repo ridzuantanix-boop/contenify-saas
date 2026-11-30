@@ -11,7 +11,14 @@ The video path is opt-in through `AFFIMATIK_R2_VIDEOS_ENABLED=true`. The default
 
 ## Historical MP4s
 
-Copy each completed job's `result_video_r2_key` from the private Supabase bucket to the same private R2 key. For every copy, compare source and destination byte length and SHA-256. Record job ID, object key, source hash, destination hash, copy time and outcome. Never delete a source object during this cutover. After all 123 existing MP4s are verified, old playback can use R2 without touching Supabase Storage. Recheck the actual count at migration time.
+Copy each completed job's `result_video_r2_key` from the private Supabase bucket to the same private R2 key. For every copy, compare source and destination byte length and SHA-256. Record job ID, object key, source hash, copy time and outcome. Never delete a source object during this cutover. The current private manifest contains 114 completed-job keys; the Supabase bucket inventory separately counted 123 MP4 objects. Reconcile the difference before claiming the historical archive is complete. Recheck both counts at migration time. `scripts/release/migrate-videos-to-r2.ps1` validates the manifest in dry-run mode and requires `-Execute` to copy and verify bytes.
+
+## Activation record (2026-11-30)
+
+- Private staging and production R2 buckets created in the correct Cloudflare account. Both remote buckets accepted a diagnostic MP4 and returned the exact original SHA-256.
+- Staging Worker `8d41e866-b212-418e-8711-0dd406bf248e` has the staging R2 binding and feature flag on. Authenticated `/login` and `/api/styles` returned 200 through the staging gate. No paid provider or customer wallet operation was used.
+- Production Worker has **not** been changed. The production bucket binding is prepared in source configuration but has not been deployed.
+- Both the production Supabase project (`oudxnvazrdmnxdndpgmy`) and staging project (`bymorrozeokshzuzcdro`) still returned HTTP 402 (`exceed_cached_egress_quota`, `exceed_egress_quota`). Historical production MP4 download and migration remain blocked. A bucket-only smoke test does not prove authenticated Worker video playback.
 
 ## Rollback
 
