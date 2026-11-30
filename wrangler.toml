@@ -8,6 +8,10 @@ compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "g
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+[[r2_buckets]]
+binding = "VIDEO_R2"
+bucket_name = "affimatik-private-videos-production"
+
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
 service = "affimatik-v2-candidate"

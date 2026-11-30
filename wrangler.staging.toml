@@ -9,6 +9,10 @@ directory = ".open-next/assets"
 binding = "ASSETS"
 run_worker_first = true
 
+[[r2_buckets]]
+binding = "VIDEO_R2"
+bucket_name = "affimatik-private-videos-staging"
+
 [vars]
 DEPLOYMENT_ENV = "staging"
 APP_BASE_URL = "https://affimatik-launch-lite-staging.nanotiva-garden.workers.dev"
@@ -20,6 +24,7 @@ PUBLIC_CHECKOUT_ENABLED = "true"
 USE_MOCK_PROVIDERS = "false"
 FOMO_BONUS_V1_ENABLED = "true"
 FOMO_OWNER_NOTIFICATION_EMAIL = "admin@affimatik.online"
+AFFIMATIK_R2_VIDEOS_ENABLED = "true"
 
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
