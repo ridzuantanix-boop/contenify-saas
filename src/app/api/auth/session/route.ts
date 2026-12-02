@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest, createSessionToken } from '@/lib/auth/session';
 import { DurableStore } from '@/lib/db/store';
+import { authenticateNeonTrial, neonTrialEnabled } from '@/lib/db/neon-trial';
 
 
 function missingProductionLoginConfiguration(): string[] {
@@ -8,7 +9,10 @@ function missingProductionLoginConfiguration(): string[] {
     return [];
   }
 
-  return ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SESSION_SECRET']
+  const required = neonTrialEnabled()
+    ? ['AFFIMATIK_NEON_TRIAL_DATABASE_URL', 'SESSION_SECRET']
+    : ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SESSION_SECRET'];
+  return required
     .filter((name) => !process.env[name] || process.env[name]?.trim() === '');
 }
 
@@ -81,6 +85,7 @@ export async function POST(req: NextRequest) {
     let verifiedTier: 'free' | 'starter' | 'pro' | 'agency' = 'free';
     let verifiedRole: 'owner' | 'admin' | 'member' | 'superadmin' = 'member';
     let verifiedWorkspaceId = '';
+    let verifiedFullName = '';
 
     // 0. Authoritative Master Admin Login Check
     const isMasterAdminEmail = cleanEmail === 'admin@affimatik.online' || cleanEmail === 'admin@pawarna.my';
@@ -99,8 +104,28 @@ export async function POST(req: NextRequest) {
       verifiedTier = 'agency';
     }
 
+    // Trial cutover path: verify the existing bcrypt hash and preserve the original IDs.
+    if (!verifiedUserId && neonTrialEnabled()) {
+      if (typeof password !== 'string' || !password) {
+        return NextResponse.json({ error: 'Sila masukkan kata laluan akaun.' }, { status: 400 });
+      }
+      const identity = await authenticateNeonTrial(cleanEmail, password);
+      if (!identity) {
+        return NextResponse.json({ error: 'Kelayakan log masuk tidak sah. Sila semak emel dan kata laluan.' }, { status: 401 });
+      }
+      if (!identity.emailVerified) {
+        return NextResponse.json({ error: 'Emel belum disahkan.', code: 'AUTH_EMAIL_NOT_CONFIRMED' }, { status: 403 });
+      }
+      verifiedUserId = identity.userId;
+      cleanEmail = identity.email;
+      verifiedFullName = identity.fullName;
+      verifiedWorkspaceId = identity.workspaceId;
+      verifiedRole = identity.role;
+      verifiedTier = identity.tier;
+    }
+
     // 1. Supabase Auth Verification (if Supabase credentials are configured and not master admin)
-    if (!verifiedUserId && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && (password || supabaseAccessToken)) {
+    if (!verifiedUserId && !neonTrialEnabled() && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && (password || supabaseAccessToken)) {
       try {
         let authUser = null;
 
@@ -267,9 +292,9 @@ export async function POST(req: NextRequest) {
 
     // 2. Account Fallback (when Supabase Auth is not configured in the active environment)
     if (!verifiedUserId) {
-      if (process.env.SUPABASE_URL && process.env.NODE_ENV === 'production') {
+      if ((process.env.SUPABASE_URL || neonTrialEnabled()) && process.env.NODE_ENV === 'production') {
         return NextResponse.json(
-          { error: 'Akaun tidak disahkan. Sila gunakan log masuk rasmi Supabase Auth.' },
+          { error: 'Akaun tidak dapat disahkan. Sila semak emel dan kata laluan.' },
           { status: 401 }
         );
       }
@@ -289,7 +314,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!verifiedWorkspaceId) {
-      if (process.env.SUPABASE_URL && process.env.NODE_ENV === 'production') {
+      if ((process.env.SUPABASE_URL || neonTrialEnabled()) && process.env.NODE_ENV === 'production') {
         return NextResponse.json(
           { error: 'Pengguna tidak mempunyai rekod keahlian ruang kerja (workspace) yang sah dalam pangkalan data.' },
           { status: 403 }
@@ -302,7 +327,7 @@ export async function POST(req: NextRequest) {
     const sessionPayload = {
       userId: verifiedUserId,
       email: cleanEmail,
-      fullName: cleanEmail.split('@')[0],
+      fullName: verifiedFullName || cleanEmail.split('@')[0],
       workspaceId: verifiedWorkspaceId,
       role: verifiedRole,
       tier: verifiedTier,

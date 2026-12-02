@@ -5,6 +5,7 @@
  */
 
 import { AUTHORITATIVE_PLANS } from '@/lib/billing/plans';
+import { neonTrialEnabled, neonTrialWallet } from './neon-trial';
 
 export interface CreditWalletRecord {
   workspaceId: string;
@@ -297,6 +298,8 @@ export class DurableStore {
    */
   static async getWallet(workspaceId: string): Promise<CreditWalletRecord> {
     this.checkFailClosed();
+
+    if (neonTrialEnabled()) return neonTrialWallet(workspaceId);
 
     if (this.isSupabaseConfigured()) {
       const url = `${process.env.SUPABASE_URL}/rest/v1/credit_wallets?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=*`;
