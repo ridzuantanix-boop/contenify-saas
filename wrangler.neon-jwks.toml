@@ -1,0 +1,5 @@
+name = "affimatik-neon-jwks"
+main = "scripts/release/neon-jwks-worker.mjs"
+compatibility_date = "2026-10-14"
+workers_dev = true
+account_id = "6af56159f79621677bac8e4db85c4403"

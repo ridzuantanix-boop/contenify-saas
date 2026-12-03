@@ -1,4 +1,5 @@
 import { storeVideoInR2, videoR2Enabled } from './video-r2';
+import { deleteNeonR2Asset, neonR2AssetResponse, neonR2AssetsEnabled, signNeonR2Asset, uploadNeonR2Asset } from './neon-r2-assets';
 
 const BUCKET = 'affimatik-assets';
 
@@ -14,6 +15,7 @@ function encodedPath(path: string) {
 }
 
 export async function uploadPrivateAsset(path: string, bytes: ArrayBuffer, contentType: string, allowExisting = false): Promise<void> {
+  if (neonR2AssetsEnabled()) return uploadNeonR2Asset(path, bytes, contentType, allowExisting);
   const { base, key } = configuration();
   const response = await fetch(`${base}/storage/v1/object/${BUCKET}/${encodedPath(path)}`, {
     method: 'POST',
@@ -40,6 +42,7 @@ export async function uploadPrivateAsset(path: string, bytes: ArrayBuffer, conte
 }
 
 export async function deletePrivateAsset(path: string): Promise<void> {
+  if (neonR2AssetsEnabled()) return deleteNeonR2Asset(path);
   const { base, key } = configuration();
   const response = await fetch(`${base}/storage/v1/object/${BUCKET}/${encodedPath(path)}`, {
     method: 'DELETE',
@@ -49,6 +52,7 @@ export async function deletePrivateAsset(path: string): Promise<void> {
 }
 
 export async function signPrivateAsset(path: string, expiresIn = 3600): Promise<string> {
+  if (neonR2AssetsEnabled()) return signNeonR2Asset(path, expiresIn);
   const { base, key } = configuration();
   const response = await fetch(`${base}/storage/v1/object/sign/${BUCKET}/${encodedPath(path)}`, {
     method: 'POST',
@@ -69,6 +73,7 @@ export async function signPrivateAsset(path: string, expiresIn = 3600): Promise<
 }
 
 export async function privateAssetResponse(path: string, range?: string): Promise<Response> {
+  if (neonR2AssetsEnabled()) return neonR2AssetResponse(path, range);
   const { base, key } = configuration();
   return fetch(`${base}/storage/v1/object/authenticated/${BUCKET}/${encodedPath(path)}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}`, ...(range ? { Range: range } : {}) },

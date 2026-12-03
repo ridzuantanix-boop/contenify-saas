@@ -1,6 +1,6 @@
 #:schema node_modules/wrangler/config-schema.json
 name = "affimatik-v2-candidate"
-main = ".open-next/worker.js"
+main = "scripts/release/production-worker.mjs"
 compatibility_date = "2026-10-14"
 compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
 

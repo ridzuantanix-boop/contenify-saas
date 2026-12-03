@@ -2,9 +2,28 @@ import { neon } from '@neondatabase/serverless';
 import { compare } from 'bcryptjs';
 
 export function neonTrialEnabled(): boolean {
-  // The complete REST, storage and job paths must migrate before production cutover.
-  return process.env.DEPLOYMENT_ENV !== 'production' &&
-    process.env.AFFIMATIK_NEON_TRIAL_ENABLED === 'true';
+  if (process.env.DEPLOYMENT_ENV === 'production') {
+    // Cutover is atomic: login must never switch before REST and asset storage.
+    const api = process.env.AFFIMATIK_NEON_DATA_API_URL;
+    const legacyBase = process.env.SUPABASE_URL;
+    let sameDatabase = false;
+    try {
+      if (api && legacyBase) {
+        const apiUrl = new URL(api);
+        const baseUrl = new URL(legacyBase);
+        sameDatabase = apiUrl.protocol === 'https:' &&
+          apiUrl.hostname.endsWith('.apirest.c-5.ap-southeast-1.aws.neon.tech') &&
+          apiUrl.pathname === '/neondb/rest/v1' &&
+          baseUrl.origin === apiUrl.origin && baseUrl.pathname === '/neondb' &&
+          !baseUrl.search && !baseUrl.hash;
+      }
+    } catch { /* Invalid destinations fail closed. */ }
+    return process.env.AFFIMATIK_NEON_CUTOVER_ENABLED === 'true' &&
+      process.env.AFFIMATIK_NEON_REST_ENABLED === 'true' &&
+      process.env.AFFIMATIK_NEON_ASSETS_ENABLED === 'true' &&
+      Boolean(process.env.AFFIMATIK_NEON_TRIAL_DATABASE_URL) && sameDatabase;
+  }
+  return process.env.AFFIMATIK_NEON_TRIAL_ENABLED === 'true';
 }
 
 function sql() {
