@@ -1,4 +1,4 @@
-param([switch]$Deploy)
+param([switch]$Deploy, [switch]$RealProvider)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -24,9 +24,11 @@ try {
     AFFIMATIK_NEON_TRIAL_DATABASE_URL = Read-LocalSecret 'neon-qa-database-url'
     AFFIMATIK_NEON_JWT_PRIVATE_KEY = Read-LocalSecret 'neon-service-private-key'
   }
+  if ($RealProvider) { $secrets.NEXABOT_API_KEY = Read-LocalSecret 'nexabot-api-key' }
   [IO.File]::WriteAllText($tempFile, ($secrets | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
   $wrangler = Join-Path $repo 'node_modules\.bin\wrangler.cmd'
-  $arguments = @('deploy', '--config', (Join-Path $repo 'wrangler.neon-staging.toml'), '--secrets-file', $tempFile)
+  $config = if ($RealProvider) { 'wrangler.neon-real-qa.toml' } else { 'wrangler.neon-staging.toml' }
+  $arguments = @('deploy', '--config', (Join-Path $repo $config), '--secrets-file', $tempFile)
   if (-not $Deploy) { $arguments += '--dry-run' }
   Push-Location $repo
   try {

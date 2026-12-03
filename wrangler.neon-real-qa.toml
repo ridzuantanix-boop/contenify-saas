@@ -1,0 +1,33 @@
+name = "affimatik-neon-restore-staging"
+main = "scripts/release/staging-worker.mjs"
+compatibility_date = "2026-10-14"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
+workers_dev = true
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+run_worker_first = true
+
+[[r2_buckets]]
+binding = "VIDEO_R2"
+bucket_name = "affimatik-private-videos-staging"
+
+[vars]
+DEPLOYMENT_ENV = "staging"
+APP_BASE_URL = "https://affimatik-neon-restore-staging.nanotiva-garden.workers.dev"
+SUPABASE_URL = "https://ep-cold-bonus-biu4ucj3.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb"
+AFFIMATIK_NEON_DATA_API_URL = "https://ep-cold-bonus-biu4ucj3.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb/rest/v1"
+AFFIMATIK_NEON_JWT_AUDIENCE = "affimatik-online"
+AFFIMATIK_NEON_TRIAL_ENABLED = "true"
+AFFIMATIK_NEON_REST_ENABLED = "true"
+AFFIMATIK_NEON_ASSETS_ENABLED = "true"
+AFFIMATIK_R2_VIDEOS_ENABLED = "true"
+PUBLIC_CHECKOUT_ENABLED = "false"
+USE_MOCK_PROVIDERS = "false"
+AFFIMATIK_VOICE_PUBLIC_ENABLED = "true"
+FOMO_BONUS_V1_ENABLED = "false"
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "affimatik-neon-restore-staging"
