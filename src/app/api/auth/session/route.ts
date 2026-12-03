@@ -33,7 +33,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const wallet = await DurableStore.getWallet(session.workspaceId);
+    const wallet = session.role === 'superadmin' && neonTrialEnabled()
+      ? { balance: 0, reservedBalance: 0 }
+      : await DurableStore.getWallet(session.workspaceId);
     return NextResponse.json({
       authenticated: true,
       user: session,
@@ -334,7 +336,11 @@ export async function POST(req: NextRequest) {
     };
 
     const token = await createSessionToken(sessionPayload);
-    const wallet = await DurableStore.getWallet(sessionPayload.workspaceId);
+    // The master admin is a synthetic system identity, not a customer UUID.
+    // Neon must never look up a customer wallet for that identity.
+    const wallet = verifiedRole === 'superadmin' && neonTrialEnabled()
+      ? { balance: 0, reservedBalance: 0 }
+      : await DurableStore.getWallet(sessionPayload.workspaceId);
 
     const res = NextResponse.json({
       success: true,
