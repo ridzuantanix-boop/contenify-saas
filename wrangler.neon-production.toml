@@ -1,0 +1,38 @@
+# Opt-in emergency cutover. Deploy only after Data API, R2 and account checks pass.
+name = "affimatik-production-v2"
+main = "scripts/release/production-worker.mjs"
+compatibility_date = "2026-10-14"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
+workers_dev = false
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[[r2_buckets]]
+binding = "VIDEO_R2"
+bucket_name = "affimatik-private-videos-production"
+
+[vars]
+DEPLOYMENT_ENV = "production"
+APP_BASE_URL = "https://affimatik.online"
+SUPABASE_URL = "https://ep-dry-moon-bizdf3w4.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb"
+AFFIMATIK_NEON_DATA_API_URL = "https://ep-dry-moon-bizdf3w4.apirest.c-5.ap-southeast-1.aws.neon.tech/neondb/rest/v1"
+AFFIMATIK_NEON_JWT_AUDIENCE = "affimatik-online"
+AFFIMATIK_NEON_CUTOVER_ENABLED = "true"
+AFFIMATIK_NEON_REST_ENABLED = "true"
+AFFIMATIK_NEON_ASSETS_ENABLED = "true"
+AFFIMATIK_R2_VIDEOS_ENABLED = "true"
+AFFIMATIK_VOICE_PUBLIC_ENABLED = "true"
+AFFIMATIK_MOTION_PUBLIC_ENABLED = "false"
+PUBLIC_CHECKOUT_ENABLED = "true"
+USE_MOCK_PROVIDERS = "false"
+FOMO_BONUS_V1_ENABLED = "true"
+FOMO_OWNER_NOTIFICATION_EMAIL = "admin@affimatik.online"
+TUTORIAL_GUEST_USER_ID = "2dbf6927-7fa5-4aec-82bb-aa9dd01c2e9d"
+TUTORIAL_GUEST_WORKSPACE_ID = "56cdeb38-6e9f-4624-9821-1f85225db95b"
+TUTORIAL_GUEST_EXPIRES_AT = "2026-11-13T23:59:59+08:00"
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "affimatik-production-v2"

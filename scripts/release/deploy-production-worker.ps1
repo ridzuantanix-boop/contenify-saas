@@ -1,4 +1,4 @@
-param([switch]$Deploy, [switch]$OwnerApproved)
+param([switch]$Deploy, [switch]$OwnerApproved, [switch]$NeonCutover)
 
 $ErrorActionPreference = 'Stop'
 if ($Deploy -and -not $OwnerApproved) { throw 'Production Worker deployment requires explicit owner cutover authorisation.' }
@@ -28,9 +28,14 @@ try {
     TUTORIAL_GUEST_ACCESS_TOKEN = Read-LocalSecret 'tutorial-guest-access-token'
     AD_PILOT_REPORT_SECRET = Read-LocalSecret 'ad-pilot-report-secret'
   }
+  if ($NeonCutover) {
+    $secrets.AFFIMATIK_NEON_TRIAL_DATABASE_URL = Read-LocalSecret 'neon-database-url'
+    $secrets.AFFIMATIK_NEON_JWT_PRIVATE_KEY = Read-LocalSecret 'neon-service-private-key'
+  }
   [IO.File]::WriteAllText($tempFile, ($secrets | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
   $wrangler = Join-Path $repo 'node_modules\.bin\wrangler.cmd'
-  $arguments = @('deploy', '--config', (Join-Path $repo 'wrangler.production.toml'), '--secrets-file', $tempFile)
+  $config = if ($NeonCutover) { 'wrangler.neon-production.toml' } else { 'wrangler.production.toml' }
+  $arguments = @('deploy', '--config', (Join-Path $repo $config), '--secrets-file', $tempFile)
   if (-not $Deploy) { $arguments += '--dry-run' }
   Push-Location $repo
   try {

@@ -10,6 +10,10 @@ workers_dev = false
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+[[r2_buckets]]
+binding = "VIDEO_R2"
+bucket_name = "affimatik-private-videos-production"
+
 [vars]
 DEPLOYMENT_ENV = "production"
 APP_BASE_URL = "https://affimatik.online"
