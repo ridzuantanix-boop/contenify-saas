@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authCallbackUrl } from '@/lib/auth/public-origin';
+import { neonTrialEnabled } from '@/lib/db/neon-trial';
+import { sendNeonAccountEmail } from '@/lib/auth/neon-account';
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const purchaseIntent = body.purchaseIntent === 'launch_pack' ? 'launch_pack' : undefined;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return NextResponse.json({ error: 'Alamat emel tidak sah.' }, { status: 400 });
+  if (neonTrialEnabled()) {
+    try {
+      const result = await sendNeonAccountEmail(email, 'verify');
+      if (result === 'rate_limited') return NextResponse.json({ error: 'Sila tunggu sebelum meminta pautan baharu.', code: 'AUTH_EMAIL_RATE_LIMIT' }, { status: 429 });
+      return NextResponse.json({ success: true, message: 'Jika akaun belum disahkan, emel pengesahan telah dihantar. Semak Inbox dan Spam.' });
+    } catch { return NextResponse.json({ error: 'Emel pengesahan belum dapat dihantar. Sila cuba semula kemudian.' }, { status: 503 }); }
+  }
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return NextResponse.json({ error: 'Perkhidmatan emel tidak tersedia.' }, { status: 503 });
   try {
     const redirectTo = authCallbackUrl(req, purchaseIntent);

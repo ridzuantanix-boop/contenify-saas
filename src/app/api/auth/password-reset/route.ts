@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authCallbackUrl } from '@/lib/auth/public-origin';
+import { neonTrialEnabled } from '@/lib/db/neon-trial';
+import { sendNeonAccountEmail } from '@/lib/auth/neon-account';
 
 /**
  * POST /api/auth/password-reset
@@ -18,6 +20,12 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
+
+    if (neonTrialEnabled()) {
+      await sendNeonAccountEmail(cleanEmail, 'reset');
+      return NextResponse.json({ success: true,
+        message: 'Sekiranya emel tersebut berdaftar, pautan tetapan semula kata laluan telah dihantar ke peti masuk anda.' });
+    }
 
     if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
       const redirectTo = authCallbackUrl(req);

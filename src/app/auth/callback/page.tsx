@@ -28,10 +28,35 @@ export default function AuthCallbackPage() {
     const errorCode = params.get('error_code') || query.get('error_code') || '';
     const errorDescription = params.get('error_description') || query.get('error_description') || '';
     const token = params.get('access_token') || '';
+    const neonToken = params.get('neon_token') || '';
     const type = params.get('type') || query.get('type') || '';
     if (errorCode || params.get('error') || query.get('error')) {
       setMessage(readableAuthError(errorCode, errorDescription));
       setState(errorCode === 'otp_expired' ? 'expired' : 'error');
+      return;
+    }
+    if (neonToken) {
+      setAccessToken(neonToken);
+      if (type === 'recovery') {
+        setMessage('Tetapkan kata laluan baharu anda.');
+        setState('recovery');
+        return;
+      }
+      void (async () => {
+        try {
+          const response = await fetch('/api/auth/neon-verify', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: neonToken }) });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Emel tidak dapat disahkan.');
+          trackConversion('email_verified', 'signup-email', { source: 'neon_auth_callback' });
+          setMessage('Emel berjaya disahkan. Sila log masuk untuk mula menjana video.');
+          setState('success');
+          window.setTimeout(() => window.location.replace('/login?verified=1'), 1000);
+        } catch (cause) {
+          setMessage(cause instanceof Error ? cause.message : 'Pengesahan tidak dapat diselesaikan.');
+          setState('error');
+        }
+      })();
       return;
     }
     if (!token) {

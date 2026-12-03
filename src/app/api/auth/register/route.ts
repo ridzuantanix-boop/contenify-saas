@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSessionToken } from '@/lib/auth/session';
 import { DurableStore } from '@/lib/db/store';
 import { authCallbackUrl } from '@/lib/auth/public-origin';
+import { neonTrialEnabled } from '@/lib/db/neon-trial';
+import { registerNeonAccount, sendNeonAccountEmail } from '@/lib/auth/neon-account';
 
 function authEmailFailure(response: Response, result: Record<string, unknown>) {
   const code = typeof result.error_code === 'string' ? result.error_code
@@ -40,6 +42,31 @@ export async function POST(req: NextRequest) {
   if (!acceptedTerms) return NextResponse.json({ error: 'Persetujuan Terma, Notis Privasi dan kelayakan umur diperlukan.' }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255 || password.length < 8 || password.length > 128 || (whatsapp && whatsapp.replace(/\D/g, '').length < 8) || !/^[A-Z0-9_-]{0,50}$/.test(referralCode)) {
     return NextResponse.json({ error: 'Semak alamat emel, kata laluan (8–128 aksara) dan kod rujukan.' }, { status: 400 });
+  }
+
+  if (neonTrialEnabled()) {
+    try {
+      const account = await registerNeonAccount({ email, password, fullName: fullName || email.split('@')[0], whatsapp, referralCode });
+      let emailDeliveryPending = false;
+      try { await sendNeonAccountEmail(email, 'verify'); }
+      catch (error) { console.error('[Neon auth] Verification email failed:', error instanceof Error ? error.message : 'unknown'); emailDeliveryPending = true; }
+      const checkoutUser = { userId: account.userId, email, fullName: fullName || email.split('@')[0], whatsapp,
+        workspaceId: account.workspaceId, tier: 'free' as const, role: 'owner' as const, emailVerified: false };
+      const sessionToken = await createSessionToken(checkoutUser, 24 * 60 * 60);
+      const response = NextResponse.json({ success: true, requiresEmailConfirmation: false,
+        emailVerificationPending: true, emailDeliveryPending, email, user: checkoutUser,
+        message: emailDeliveryPending
+          ? 'Akaun dicipta. Teruskan bayaran QR. Emel pengesahan belum berjaya dihantar; minta pautan baharu selepas ini.'
+          : 'Akaun dicipta. Teruskan bayaran QR; sahkan emel selepas bukti bayaran dihantar.' });
+      response.cookies.set('affimatik_session', sessionToken, { httpOnly: true,
+        secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 24 * 60 * 60 });
+      return response;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      if (/duplicate key|unique constraint|23505/i.test(detail)) return NextResponse.json({ error: 'Emel ini sudah berdaftar. Sila log masuk atau pulihkan kata laluan.' }, { status: 409 });
+      console.error('[Neon auth] Registration failed:', detail);
+      return NextResponse.json({ error: 'Pendaftaran tidak dapat diselesaikan. Sila cuba semula sebentar lagi.' }, { status: 503 });
+    }
   }
 
   if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {

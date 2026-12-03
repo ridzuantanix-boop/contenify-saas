@@ -26,7 +26,7 @@ export function neonTrialEnabled(): boolean {
   return process.env.AFFIMATIK_NEON_TRIAL_ENABLED === 'true';
 }
 
-function sql() {
+export function neonTrialSql() {
   const uri = process.env.AFFIMATIK_NEON_TRIAL_DATABASE_URL;
   if (!uri) throw new Error('Neon trial connection is missing.');
   const parsed = new URL(uri);
@@ -37,7 +37,7 @@ function sql() {
 }
 
 export async function neonTrialWallet(workspaceId: string) {
-  const rows = await sql()`SELECT workspace_id, balance, reserved_balance, lifetime_granted,
+  const rows = await neonTrialSql()`SELECT workspace_id, balance, reserved_balance, lifetime_granted,
     lifetime_spent, updated_at FROM public.credit_wallets WHERE workspace_id = ${workspaceId}::uuid`;
   if (rows.length !== 1) throw new Error('Existing customer wallet not found in Neon trial.');
   const row = rows[0];
@@ -62,7 +62,7 @@ export type NeonTrialIdentity = {
 export async function authenticateNeonTrial(email: string, password: string): Promise<NeonTrialIdentity | null> {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail || typeof password !== 'string' || !password) return null;
-  const users = await sql()`SELECT u.id, u.email, u.email_confirmed_at, u.encrypted_password,
+  const users = await neonTrialSql()`SELECT u.id, u.email, u.email_confirmed_at, u.encrypted_password,
       p.full_name, p.tier, p.default_workspace_id
     FROM affimatik_auth.users u
     JOIN public.profiles p ON p.id = u.id
@@ -71,7 +71,7 @@ export async function authenticateNeonTrial(email: string, password: string): Pr
   if (users.length !== 1 || typeof users[0].encrypted_password !== 'string') return null;
   const user = users[0];
   if (!await compare(password, user.encrypted_password)) return null;
-  const memberships = await sql()`SELECT m.workspace_id, m.role
+  const memberships = await neonTrialSql()`SELECT m.workspace_id, m.role
     FROM public.workspace_members m
     JOIN public.workspaces w ON w.id = m.workspace_id
     WHERE m.user_id = ${user.id}::uuid AND w.status = 'active'
