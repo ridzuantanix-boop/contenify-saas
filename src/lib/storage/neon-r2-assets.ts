@@ -75,6 +75,11 @@ export async function uploadNeonR2Asset(key: string, bytes: ArrayBuffer, content
   if (!written || written.size !== bytes.byteLength) throw new Error('Aset R2 gagal disahkan selepas muat naik.');
 }
 
+export async function neonR2AssetExists(key: string, store = bucket()): Promise<boolean> {
+  validKey(key);
+  return Boolean(await store.head(key));
+}
+
 export async function deleteNeonR2Asset(key: string, store = bucket()): Promise<void> {
   validKey(key);
   await store.delete(key);

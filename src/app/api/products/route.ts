@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { deletePrivateAsset, signPrivateAsset, uploadPrivateAsset } from '@/lib/storage/supabase-assets';
+import { neonR2AssetExists, neonR2AssetsEnabled } from '@/lib/storage/neon-r2-assets';
 
 
 function dbHeaders() {
@@ -62,6 +63,11 @@ export async function POST(req: NextRequest) {
     if (!duplicateRes.ok) throw new Error('Semakan imej berulang gagal.');
     const duplicates = await duplicateRes.json() as Array<{ id: string; product_id: string; r2_key: string }>;
     if (duplicates.length) {
+      // Historical database rows may outlive an exhausted storage provider.
+      // Re-uploading the same exact file restores its original key and ID.
+      if (neonR2AssetsEnabled() && !await neonR2AssetExists(duplicates[0].r2_key)) {
+        await uploadPrivateAsset(duplicates[0].r2_key, bytes, file.type, true);
+      }
       return NextResponse.json({ assetId: duplicates[0].id, productId: duplicates[0].product_id, imageUrl: await signPrivateAsset(duplicates[0].r2_key), reused: true });
     }
 

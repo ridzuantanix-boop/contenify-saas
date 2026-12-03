@@ -8,6 +8,7 @@ import { JobStateMachine } from '@/lib/orchestration/state-machine';
 import { getSessionFromRequest, isEmailVerificationPending } from '@/lib/auth/session';
 import { DurableStore, PLAN_CONCURRENCY_LIMITS } from '@/lib/db/store';
 import { signPrivateAsset } from '@/lib/storage/supabase-assets';
+import { neonR2AssetExists, neonR2AssetsEnabled } from '@/lib/storage/neon-r2-assets';
 import { persistCompletedVideo, persistLateCompletedVideo } from '@/lib/orchestration/persist-video';
 import { getBuiltInScene, sanitizePersonalizationSettings } from '@/lib/personalization/config';
 import { findOfficialAvatar, findOfficialBackground, officialAssetDataUri } from '@/lib/personalization/official-assets';
@@ -123,6 +124,9 @@ export async function POST(req: NextRequest) {
       if (!lookup.ok) return NextResponse.json({ error: 'Pengesahan aset imej gagal.' }, { status: 503 });
       const rows = await lookup.json() as Array<{ r2_key: string; mime_type: string }>;
       if (!rows.length) return NextResponse.json({ error: 'Aset imej tidak ditemui dalam ruang kerja ini.' }, { status: 404 });
+      if (neonR2AssetsEnabled() && !await neonR2AssetExists(rows[0].r2_key)) {
+        return NextResponse.json({ error: 'Imej produk lama belum tersedia selepas pemindahan storan. Muat naik semula gambar asal sebelum jana video; tiada kredit ditolak.', code: 'PRODUCT_IMAGE_REUPLOAD_REQUIRED' }, { status: 409 });
+      }
       // Nexabot jobs are dispatched by the durable queue, which resolves the
       // reference once at dispatch time. Avoid reading/encoding large customer
       // images twice during the initial request.
@@ -222,6 +226,9 @@ export async function POST(req: NextRequest) {
         if (!response.ok) return NextResponse.json({ error: 'Pengesahan avatar gagal.' }, { status: 503 });
         const rows = await response.json() as Array<{ id: string; name: string; image_r2_key: string }>;
         if (!rows.length) return NextResponse.json({ error: 'Avatar tidak ditemui atau keizinan tidak disahkan.' }, { status: 404 });
+        if (neonR2AssetsEnabled() && !await neonR2AssetExists(rows[0].image_r2_key)) {
+          return NextResponse.json({ error: 'Imej avatar lama belum tersedia selepas pemindahan storan. Muat naik semula avatar asal sebelum jana video; tiada kredit ditolak.', code: 'AVATAR_IMAGE_REUPLOAD_REQUIRED' }, { status: 409 });
+        }
         avatarReference = { id: rows[0].id, name: rows[0].name, source: style.engine === 'nexabot' ? '' : await signPrivateAsset(rows[0].image_r2_key) };
       }
     }
@@ -240,6 +247,9 @@ export async function POST(req: NextRequest) {
         if (!response.ok) return NextResponse.json({ error: 'Pengesahan latar gagal.' }, { status: 503 });
         const rows = await response.json() as Array<{ id: string; name: string; image_r2_key: string; mime_type: string }>;
         if (!rows.length) return NextResponse.json({ error: 'Latar tidak ditemui dalam ruang kerja ini.' }, { status: 404 });
+        if (neonR2AssetsEnabled() && !await neonR2AssetExists(rows[0].image_r2_key)) {
+          return NextResponse.json({ error: 'Imej latar lama belum tersedia selepas pemindahan storan. Muat naik semula latar asal sebelum jana video; tiada kredit ditolak.', code: 'BACKGROUND_IMAGE_REUPLOAD_REQUIRED' }, { status: 409 });
+        }
         backgroundReference = { id: rows[0].id, name: rows[0].name, source: style.engine === 'nexabot' ? '' : await signPrivateAsset(rows[0].image_r2_key) };
       }
     }
