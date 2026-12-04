@@ -57,6 +57,7 @@ describe('Nexabot persistent retry policy',()=>{
     expect(factory).not.toContain("? 'Tidak Lulus'");
     const route=fs.readFileSync('src/app/api/jobs/route.ts','utf8');
     expect(route).toContain('retryScheduled: true');
+    expect(route).toContain('await dispatchDueProviderRetry(job)');
     expect(route).toContain('{ status: 202 }');
     const queue=fs.readFileSync('src/app/(dashboard)/queue/page.tsx','utf8');
     expect(queue).toContain('video sedang dicuba semula secara automatik');
@@ -105,6 +106,14 @@ describe('Nexabot provisional terminal status',()=>{
     expect(isRetryableProviderFailure('upload finalize HTTP 410')).toBe(true);
     expect(isProviderOutageFailure('upload finalize HTTP 410')).toBe(false);
     const result=await deferProvisionalProviderFailure(job,'upload finalize HTTP 410');
+    expect(result.deferred).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('does not hold a confirmed server-restart failure for seven days',async()=>{
+    const spy=vi.spyOn(DurableStore,'updateJobStatus');
+    const result=await deferProvisionalProviderFailure(job,'Interrupted by a server restart. Please try again.');
     expect(result.deferred).toBe(false);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();

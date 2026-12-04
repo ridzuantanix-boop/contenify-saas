@@ -13,7 +13,7 @@ import { persistCompletedVideo, persistLateCompletedVideo } from '@/lib/orchestr
 import { getBuiltInScene, sanitizePersonalizationSettings } from '@/lib/personalization/config';
 import { findOfficialAvatar, findOfficialBackground, officialAssetDataUri } from '@/lib/personalization/official-assets';
 import { customerFailureMessage, describeCustomerFailure } from '@/lib/jobs/customer-failure';
-import { deferProvisionalProviderFailure, isRetryableProviderFailure, scheduleOrFinalizeProviderFailure } from '@/lib/jobs/provider-retry';
+import { deferProvisionalProviderFailure, dispatchDueProviderRetry, isRetryableProviderFailure, scheduleOrFinalizeProviderFailure } from '@/lib/jobs/provider-retry';
 import { dispatchNexabotQueueCapacity } from '@/lib/jobs/smart-queue';
 import { getWorkspacePaymentControl } from '@/lib/billing/payment-control';
 
@@ -577,6 +577,13 @@ export async function GET(req: NextRequest) {
     }
 
     try {
+      // A customer keeping the status view open can advance a due retry even
+      // if the scheduled reconciler is delayed. The database claim is atomic.
+      if (job.provider === 'nexabot' && !job.providerTaskId && job.nextRetryAt &&
+          new Date(job.nextRetryAt).getTime() <= Date.now()) {
+        await dispatchDueProviderRetry(job);
+        job = await DurableStore.getJob(job.id) || job;
+      }
       const activeTaskId = job.providerTaskId;
       if (!activeTaskId) {
         return NextResponse.json({

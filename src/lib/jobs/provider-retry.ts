@@ -37,7 +37,7 @@ export async function deferProvisionalProviderFailure(job: VideoJobRecord, raw: 
   // reached video generation. Schedule the existing bounded retry instead of
   // holding the customer job in terminal grace for seven days.
   if (job.provider !== 'nexabot' || !job.providerTaskId || !isRetryableProviderFailure(raw)
-      || /upload finalize HTTP 410/i.test(detail)) {
+      || /upload finalize HTTP 410|interrupted by a server restart/i.test(detail)) {
     return { deferred: false };
   }
 
@@ -119,7 +119,9 @@ export async function scheduleOrFinalizeProviderFailure(jobId: string, expectedT
   // than exhausting the three ordinary retries during an outage.
   const technical = /^(failed|error|generation failed on nexabot)$/i.test(observed.trim())
     ? `provider unavailable or delayed: ${observed}`
-    : observed;
+    : /interrupted by a server restart/i.test(observed)
+      ? `provider unavailable: ${observed}`
+      : observed;
   if (job.provider !== 'nexabot' || !isRetryableProviderFailure(technical)) {
     await DurableStore.releaseCredits(job.workspaceId, job.id, `rel_terminal_${job.id}`);
     await DurableStore.updateJobStatus(job.id, { status: 'FAILED', errorMessage: customerFailureMessage(technical), rawStatus: technical.slice(0,1000) });
